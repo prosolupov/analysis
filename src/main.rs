@@ -48,20 +48,33 @@
 //  -- Error
 //   --- нет сети
 //   --- отказано в доступе
-fn main() {
+fn main() -> std::io::Result<()> {
     println!("Placeholder для экспериментов с cli");
 
     let parsing_demo = r#"[UserBackets{"user_id":"Bob","backets":[Backet{"asset_id":"milk","count":3,},],},]"#.to_string();
-    let announcements = analysis::parse::just_parse_anouncements(parsing_demo).unwrap();
+    let announcements = match analysis::parse::just_parse_anouncements(&parsing_demo) {
+        Ok(value) => value,
+        Err(()) => {
+            eprintln!("failed to parse demo announcements");
+            return Ok(());
+        }
+    };
     println!("demo-parsed: {:?}", announcements);
 
     let args = std::env::args().collect::<Vec<_>>();
-    let filename = args[1].clone();
-    println!("Trying opening file '{}' from directory '{}'", filename, std::env::current_dir().unwrap().to_string_lossy());
-    let file: std::rc::Rc<std::cell::RefCell<Box<dyn analysis::MyReader>>> = std::rc::Rc::new(std::cell::RefCell::new(Box::new(std::fs::File::open(filename).unwrap())));
+    let Some(filename) = args.get(1) else {
+        eprintln!("usage: cli <log-file>");
+        return Ok(());
+    };
+    println!(
+        "Trying opening file '{}' from directory '{}'",
+        filename,
+        std::env::current_dir()?.to_string_lossy()
+    );
+    let file = std::fs::File::open(filename)?;
 
-    let logs = analysis::read_log(file.clone(), analysis::READ_MODE_ALL, vec![]);
+    let logs = analysis::read_log(file, analysis::ReadMode::All, vec![]);
     println!("got logs:");
     logs.iter().for_each(|parsed| println!("  {:?}", parsed));
+    Ok(())
 }
-
